@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toggle Plate Generator</title>
+<style>
+  :root { --bg:#f6f5f2; --panel:#ffffff; --ink:#1f2328; --mute:#667085; --line:#e4e2dc; --acc:#1f6f5c; --acc2:#17574a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16181a; --panel:#1f2326; --ink:#e8eaec; --mute:#9aa3ab; --line:#32383c; --acc:#4fb79d; --acc2:#6cc9b0; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:var(--bg); }
+  .app { display:grid; grid-template-columns:340px 1fr; min-height:100vh; }
+  @media (max-width:820px){ .app{ grid-template-columns:1fr; } #view{ height:56vh; } }
+  aside { background:var(--panel); border-right:1px solid var(--line); padding:18px 18px 28px; overflow:auto; max-height:100vh; }
+  @media (max-width:820px){ aside{ max-height:none; border-right:0; border-top:1px solid var(--line);} }
+  h1 { font-size:17px; margin:0 0 2px; }
+  .sub { color:var(--mute); margin:0 0 14px; font-size:12.5px; }
+  fieldset { border:0; border-top:1px solid var(--line); margin:14px 0 0; padding:10px 0 0; }
+  legend { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); padding-right:8px; }
+  label { display:block; margin:8px 0 0; font-size:12.5px; color:var(--mute); }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  input[type=text], input[type=number], select { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--ink); font:inherit; }
+  input[type=text]{ font-weight:600; letter-spacing:.04em; }
+  input:focus, select:focus { outline:2px solid var(--acc); outline-offset:-1px; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { flex:1; border:0; background:transparent; color:var(--ink); padding:7px 6px; font:inherit; cursor:pointer; }
+  .seg button.on { background:var(--acc); color:#fff; }
+  main { position:relative; }
+  #view { width:100%; height:100vh; display:block; }
+  .bar { position:absolute; left:14px; right:14px; top:12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; pointer-events:none; }
+  .bar > * { pointer-events:auto; }
+  .chip { background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:6px 10px; display:flex; gap:8px; align-items:center; font-size:12.5px; }
+  .chip input[type=range]{ width:150px; accent-color:var(--acc); }
+  .chip button { border:0; background:transparent; color:var(--ink); cursor:pointer; font:inherit; padding:2px 6px; border-radius:6px; }
+  .chip button.on { background:var(--acc); color:#fff; }
+  .foot { position:absolute; left:14px; bottom:12px; right:14px; display:flex; justify-content:space-between; align-items:flex-end; gap:12px; pointer-events:none; }
+  .foot > * { pointer-events:auto; }
+  .dims { background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:8px 10px; font-size:12px; color:var(--mute); max-width:430px; }
+  .dims b { color:var(--ink); font-weight:600; }
+  .warn { color:#b54708; margin-top:4px; }
+  .dl { background:var(--acc); color:#fff; border:0; padding:11px 18px; border-radius:10px; font:600 14px system-ui; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.18); }
+  .dl:hover { background:var(--acc2); }
+  .dl[disabled]{ opacity:.5; cursor:default; }
+  .hide { display:none !important; }
+  .note { font-size:12px; color:var(--mute); margin-top:8px; }
+  .msg { font-size:12.5px; margin-top:6px; min-height:1.2em; color:var(--mute); text-align:right; }
+  .colors { display:flex; gap:8px; align-items:center; margin-top:8px; font-size:12.5px; color:var(--mute); }
+  .colors input { width:30px; height:24px; padding:0; border:1px solid var(--line); border-radius:5px; background:none; }
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>Toggle plate generator</h1>
+  <p class="sub">Sliding two-word toggle plate in a printed housing (clean/dirty, open/closed, in/out and so on). Pick a design, set your words, download the STLs.</p>
+
+  <fieldset><legend>Design</legend>
+    <div class="seg" id="design"><button data-v="1" class="on">1 · Window housing</button><button data-v="2">2 · Sleeve</button></div>
+    <div class="note" id="designNote"></div>
+    <div style="margin-top:10px"><label style="margin:0 0 4px">Hold each word with</label>
+      <div class="seg" id="hold"><button data-v="groove">Groove + ridge</button><button data-v="magnet" class="on">Magnets</button><button data-v="none" class="d1">Nothing</button></div></div>
+  </fieldset>
+
+  <fieldset><legend>Words</legend>
+    <label>Top word (slide strip down to show it)
+      <input type="text" id="wordA" value="CLEAN" maxlength="14"></label>
+    <label>Bottom word (slide strip up to show it)
+      <input type="text" id="wordB" value="DIRTY" maxlength="14"></label>
+    <label>Text style
+      <div class="seg" id="textMode"><button data-v="inlay" class="on">Two-color inlay</button><button data-v="engraved">Engraved only</button><button data-v="outline">Outline canal</button></div></label>
+    <div class="row">
+      <label>Text size (%)<input type="number" id="textScale" value="78" min="40" max="100" step="2"></label>
+      <label>Text depth (mm)<input type="number" id="textD" value="0.8" min="0.4" max="1.6" step="0.1"></label>
+    </div>
+    <div class="row can hide">
+      <label>Canal width (mm)<input type="number" id="textCanal" value="0.8" min="0.4" max="2" step="0.1"></label>
+    </div>
+    <div class="row inl">
+      <label>Letter fit (mm per side)<input type="number" id="textFit" value="0.05" min="-0.1" max="0.3" step="0.025"></label>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>Size (mm)</legend>
+    <div class="row">
+      <label><span class="lw">Window width</span><input type="number" id="winW" value="60" min="30" max="140" step="1"></label>
+      <label><span class="lh">Window height</span><input type="number" id="winH" value="22" min="12" max="40" step="1"></label>
+    </div>
+    <div class="row">
+      <label>Strip thickness<input type="number" id="sliderT" value="3.4" min="1.6" max="6" step="0.1"></label>
+      <label class="d1">Grip tab length<input type="number" id="tabL" value="14" min="8" max="40" step="1"></label>
+      <label class="gv hide">Groove grip (mm)<input type="number" id="detent" value="0.15" min="0.05" max="0.4" step="0.05"></label>
+    </div>
+    <div class="row">
+      <label>Back plate<input type="number" id="backT" value="3" min="1.2" max="6" step="0.2"></label>
+      <label>Front plate<input type="number" id="frontT" value="1.6" min="1" max="3" step="0.2"></label>
+    </div>
+    <div class="row">
+      <label>Side wall<input type="number" id="wall" value="5" min="3" max="8" step="0.5"></label>
+      <label>Corner radius<input type="number" id="corner" value="2" min="0" max="8" step="0.5"></label>
+    </div>
+    <label class="d1">Grip tab width<input type="number" id="tabW" value="24" min="10" max="60" step="1"></label>
+    <label class="d1" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="tabFlush" checked> Tabs sit flush with the housing when pushed in (sets the tab length)</label>
+    <div class="row d2 hide">
+      <label>Hide margin (mm)<input type="number" id="hideM" value="3" min="1" max="10" step="0.5"></label>
+      <label class="gv">End groove inset<input type="number" id="grooveE" value="5" min="3" max="10" step="0.5"></label>
+    </div>
+    <label class="d2 hide" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="stopPin"> End stop: a pin in the sleeve rides in a slot on the strip, so it cannot fall out</label>
+    <label class="d2 hide" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="split" checked> Two-piece housing, friction-fit pegs (untick for one piece)</label>
+    <div class="row"><label>Peg fit (mm per side)<input type="number" id="pegFit" value="0.05" min="-0.1" max="0.3" step="0.025"></label><label>Peg length (mm)<input type="number" id="pegL" value="6" min="3" max="12" step="0.5"></label></div>
+    <label>Slide clearance (mm per side)
+      <input type="number" id="clr" value="0.35" min="0.1" max="0.8" step="0.05"></label>
+    <div class="note">0.30 to 0.40 suits most printers with a 0.4 mm nozzle. Raise it if the strip binds. </div>
+  </fieldset>
+
+  <fieldset><legend>Magnets</legend>
+        <div class="row">
+      <label>Magnet diameter<input type="number" id="magD" value="6.1" min="3" max="20" step="0.1"></label>
+      <label>Pocket depth<input type="number" id="magDepth" value="2.0" min="1" max="5" step="0.1"></label>
+    </div>
+    <label>Skin over back-half magnet (mm)<input type="number" id="magSkin" value="1" min="0.4" max="2" step="0.1"></label>
+    <div class="note">Enter the pocket size, not the magnet size: 6.1 for a 6 mm magnet. All pockets open at the back.<span class="pol"> Strip magnets go in with the same face out, and the back-half magnet goes in the opposite way so they attract. Test with a spare magnet first.</span></div>
+  </fieldset>
+
+  <fieldset><legend>Mounting</legend>
+    <div class="seg" id="mount"><button data-v="tape" class="on">Tape or steel door</button><button data-v="magnets">Add 2 side magnets</button></div>
+    <div class="note"><span class="d1">The back-half magnet is open at the back, so it also grips a steel surface such as a dishwasher door. </span>Use tape if your surface is not steel.</div>
+  </fieldset>
+
+  <fieldset><legend>Preview colors</legend>
+    <div class="colors">Frame <input type="color" id="cFrame" value="#3a4046"> Slider <input type="color" id="cSlider" value="#e9e6df"> Text <input type="color" id="cText" value="#1f6f5c"></div>
+  </fieldset>
+</aside>
+
+<main>
+  <canvas id="view"></canvas>
+  <div class="bar">
+    <div class="chip" id="posChip">
+      <button id="showB" class="on"></button>
+      <input type="range" id="pos" min="0" max="1" step="0.01" value="0">
+      <button id="showA"></button>
+    </div>
+    <div class="chip"><button id="vAsm" class="on">Assembled</button><button id="vPrint">Print layout</button></div>
+    <div class="chip"><button id="xray">X-ray cover</button></div>
+  </div>
+  <div class="foot">
+    <div class="dims" id="dims"></div>
+    <div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="dl" id="dl" disabled>Download STLs (.zip)</button><button class="dl" id="dl3" disabled>Download 3MF (.zip)</button></div>
+      <div class="msg" id="msg"></div>
+    </div>
+  </div>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/opentype.js/1.3.4/opentype.min.js"></script>
+<script>// Toggle plate geometry engine. Works in browser (global THREE, opentype) and Node.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory;
+  else root.SignEngine = factory;
+})(typeof self !== 'undefined' ? self : this, function (THREE, opentype) {
+
+  const DEFAULTS = {
+    wordA: 'CLEAN',        // upper word on the strip
+    wordB: 'DIRTY',        // lower word on the strip
+    winW: 60, winH: 22,    // word cell (design 1: window size)
+    lap: 4,                // strip margin beyond the word, each side
+    wall: 5.0,             // rail / end wall thickness (the pegs sit in it, so thicker = stronger)
+    backT: 3.0,            // back plate (raised to fit magnets if needed)
+    frontT: 1.6,           // front plate
+    sliderT: 3.4,          // strip thickness (auto-raised to fit magnets/grooves + text)
+    clr: 0.35,             // sliding clearance
+    textD: 0.8,
+    textScale: 0.78,
+    tabL: 14, tabW: 24,    // design 1: grip tabs through slots in the end walls
+    textMode: 'inlay',
+    magLock: true,         // design 1: magnet behind each word + one in the back half
+    mount: 'tape',         // 'tape' | 'magnets' (adds 2 side mounting magnets)
+    magD: 6.1, magDepth: 2.0, magSkin: 1.0,
+    corner: 2.0,
+    design: 1,
+    textFit: 0.05,         // inlay letters are this much smaller than the recess, per side (mm)
+    textCanal: 0.8,        // 'outline' text style: width of the canal traced around each letter (mm)
+    textLip: 0,            // optional retaining undercut (overhang) at the bottom of the recess; off by default so the walls stay flat
+    pegL: 6,               // length of the (slot-shaped) pegs along the rail (mm)
+    pegFit: 0.05,          // radial clearance of the friction-fit peg holes (mm); lower = tighter
+    tabFlush: true,        // design 1: grip tabs are sized so the pushed-in tab sits flush with the housing end
+    stopPin: true,         // design 2 magnet mode: pin in the sleeve + slot on the strip back = hard stop
+    split: true,           // design 2: two-piece snap-fit housing (design 1 is always two-piece)
+    hold: 'groove',        // design 2: 'groove' (ridge + end grooves) or 'magnet' (sleeve magnet + magnet behind each word)
+    detent: 0.15,          // design 2: ridge interference over the sliding gap
+    hideM: 3,              // design 2: margin that keeps the hidden word covered
+    grooveE: 5,            // design 2: end groove inset from the strip end
+  };
+
+  function rrect(shapeOrPath, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2 - 0.01, h / 2 - 0.01));
+    const p = shapeOrPath;
+    if (r < 0.05) { p.moveTo(x, y); p.lineTo(x + w, y); p.lineTo(x + w, y + h); p.lineTo(x, y + h); p.lineTo(x, y); return p; }
+    p.moveTo(x + r, y);
+    p.lineTo(x + w - r, y); p.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+    p.lineTo(x + w, y + h - r); p.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+    p.lineTo(x + r, y + h); p.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+    p.lineTo(x, y + r); p.absarc(x + r, y + r, r, Math.PI, 1.5 * Math.PI, false);
+    return p;
+  }
+
+  function extrude(shapes, z0, depth) {
+    const g = new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: false, steps: 1, curveSegments: 10 });
+    g.translate(0, 0, z0);
+    return g.index ? g.toNonIndexed() : g;
+  }
+
+  function merge(geoms) {
+    let n = 0; geoms.forEach(g => n += g.attributes.position.count);
+    const pos = new Float32Array(n * 3); let o = 0;
+    geoms.forEach(g => { pos.set(g.attributes.position.array, o); o += g.attributes.position.count * 3; });
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.computeVertexNormals();
+    return out;
+  }
+
+  // ---------- text ----------
+  function wordShapes(font, text, targetW, targetH, cx, cy) {
+    // returns THREE.Shape[] fitted into targetW x targetH centred at (cx,cy)
+    if (!text.trim()) return [];
+    const path = font.getPath(text, 0, 0, 100);
+    const bb = path.getBoundingBox();
+    const w = bb.x2 - bb.x1, h = bb.y2 - bb.y1;
+    if (!(w > 0 && h > 0)) return [];
+    const s = Math.min(targetW / w, targetH / h);
+    const mx = (bb.x1 + bb.x2) / 2, my = (bb.y1 + bb.y2) / 2;
+    const sp = new THREE.ShapePath();
+    let last = null;
+    const T = (x, y) => new THREE.Vector2(cx + (x - mx) * s, cy - (y - my) * s); // flip y
+    path.commands.forEach(c => {
+      if (c.type === 'M') { sp.moveTo(...T(c.x, c.y).toArray()); last = c; }
+      else if (c.type === 'L') { sp.lineTo(...T(c.x, c.y).toArray()); last = c; }
+      else if (c.type === 'Q') { const a = T(c.x1, c.y1), b = T(c.x, c.y); sp.quadraticCurveTo(a.x, a.y, b.x, b.y); last = c; }
+      else if (c.type === 'C') { const a = T(c.x1, c.y1), b = T(c.x2, c.y2), d = T(c.x, c.y); sp.bezierCurveTo(a.x, a.y, b.x, b.y, d.x, d.y); last = c; }
+      else if (c.type === 'Z') { /* closed implicitly by toShapes */ }
+    });
+    // y flip reverses winding vs. the TrueType convention, so try both and keep the sensible one
+    return sp.toShapes(false);
+  }
+
+  // ---------- text recess + inlay with a press fit ----------
+  // Moves a closed polyline sideways by d (positive grows the solid). Outer contours must be CCW, holes CW.
+  function offsetPts(pts, d) {
+    const n = pts.length, out = [];
+    for (let i = 0; i < n; i++) {
+      const a = pts[(i + n - 1) % n], b = pts[i], c = pts[(i + 1) % n];
+      const e0x = b.x - a.x, e0y = b.y - a.y, e1x = c.x - b.x, e1y = c.y - b.y;
+      const l0 = Math.hypot(e0x, e0y) || 1, l1 = Math.hypot(e1x, e1y) || 1;
+      const n0x = e0y / l0, n0y = -e0x / l0, n1x = e1y / l1, n1y = -e1x / l1;
+      const k = Math.max(1 + n0x * n1x + n0y * n1y, 0.35);
+      out.push(new THREE.Vector2(b.x + d * (n0x + n1x) / k, b.y + d * (n0y + n1y) / k));
+    }
+    return out;
+  }
+  const cleanPoly = (pts, ccw) => {
+    const p = pts.filter((v, i) => i === 0 || v.distanceTo(pts[i - 1]) > 1e-5);
+    if (p.length > 1 && p[0].distanceTo(p[p.length - 1]) < 1e-5) p.pop();
+    return (THREE.ShapeUtils.area(p) > 0) === ccw ? p : p.reverse();
+  };
+  // Returns { strip: geometries for the strip's text layer, inlay: geometries for the separate letters }.
+  // Inlay mode: letters are P.textFit smaller per side than the recess; a P.textLip undercut at the bottom of the recess
+  // (a wider flange on the letters under a narrower opening) keeps a loose letter seated.
+  function textParts(P, textShapes, mkTop, baseD, warnings) {
+    const inlayOn = P.textMode === 'inlay' && textShapes.length > 0;
+    const fit = inlayOn ? (P.textFit == null ? 0.05 : P.textFit) : 0;
+    let lip = inlayOn ? Math.max(0, P.textLip == null ? 0 : P.textLip) : 0;
+    if (lip > 0 && P.textD < 0.6) { lip = 0; warnings.push('Text depth is too shallow for the retaining lip. Raise it to 0.6 mm or more.'); }
+    const hl = Math.min(0.4, P.textD / 2);
+    const prep = textShapes.map(sh => ({ o: cleanPoly(sh.getPoints(10), true), h: sh.holes.map(h => cleanPoly(h.getPoints(10), false)) }));
+    const sets = d => prep.map(p => ({ o: offsetPts(p.o, d), h: p.h.map(h => offsetPts(h, d)) }));
+    const pocket = (d, z0, dep) => {
+      const top = mkTop(), isl = [];
+      sets(d).forEach(q => { top.holes.push(new THREE.Path(q.o.slice().reverse())); q.h.forEach(h => isl.push(new THREE.Shape(h.slice()))); });
+      return extrude([top].concat(isl), z0, dep);
+    };
+    const letters = (d, z0, dep) => extrude(sets(d).map(q => { const sh = new THREE.Shape(q.o.slice()); q.h.forEach(h => sh.holes.push(new THREE.Path(h.slice()))); return sh; }), z0, dep);
+    const strip = [], inlay = [];
+    if (P.textMode === 'outline' && prep.length) {
+      // One-piece strip. The letters stay flush with the plate and a thin canal traces each letter's outline (paint stop).
+      const w = Math.max(0.4, P.textCanal == null ? 0.8 : P.textCanal), hw = w / 2;
+      const top = mkTop(), isl = [];
+      const outerRings = sets(hw), letterSets = sets(-hw), coreSets = sets(hw);
+      prep.forEach((p, i) => {
+        top.holes.push(new THREE.Path(outerRings[i].o.slice().reverse()));      // canal outer edge
+        const L = new THREE.Shape(letterSets[i].o.slice());                       // the letter, shrunk by half a canal
+        letterSets[i].h.forEach(h => L.holes.push(new THREE.Path(h.slice())));    // counters, grown by half a canal
+        isl.push(L);
+        coreSets[i].h.forEach(h => isl.push(new THREE.Shape(h.slice())));         // plate left inside each counter
+      });
+      // letters closer together than one canal width would make the canals overlap
+      const pip = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+      let clash = false;
+      for (let i = 0; i < prep.length && !clash; i++) for (let j = i + 1; j < prep.length && !clash; j++) clash = outerRings[i].o.some(v => pip(v, outerRings[j].o)) || outerRings[j].o.some(v => pip(v, outerRings[i].o));
+      if (clash) warnings.push('Some letters are closer together than the canal width. Lower the canal width or the text size.');
+      strip.push(extrude([top].concat(isl), baseD, P.textD));
+      return { strip, inlay };
+    }
+    if (lip > 0) {
+      strip.push(pocket(lip, baseD, hl), pocket(0, baseD + hl, P.textD - hl));
+      inlay.push(letters(lip - fit, baseD, hl), letters(-fit, baseD + hl, P.textD - hl));
+    } else {
+      strip.push(pocket(0, baseD, P.textD));
+      if (inlayOn) inlay.push(letters(-fit, baseD, P.textD));
+    }
+    return { strip, inlay };
+  }
+
+  // ---------- shared pieces ----------
+  const rectS = (x, y, w, h) => { const s = new THREE.Shape(); s.moveTo(x, y); s.lineTo(x + w, y); s.lineTo(x + w, y + h); s.lineTo(x, y + h); s.lineTo(x, y); return s; };
+  const circleHole = (x, y, r) => { const h = new THREE.Path(); h.absarc(x, y, r, 0, Math.PI * 2, true); return h; };
+  const circleShape = (x, y, r) => { const s = new THREE.Shape(); s.absarc(x, y, r, 0, Math.PI * 2, false); return s; };
+  const uniq = arr => { const s = arr.slice().sort((a, b) => a - b); return s.filter((v, i) => i === 0 || v - s[i - 1] > 1e-6); };
+
+  // extrude a 2D profile given in (u, z) across x in [x0, x0+len]
+  function prism(poly, x0, len) {
+    const sh = new THREE.Shape(poly.map(p => new THREE.Vector2(p[0], p[1])));
+    const gg = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false, steps: 1 });
+    gg.applyMatrix4(new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)); // (u,z,e) -> (x=e, y=u, z=z)
+    gg.translate(x0, 0, 0);
+    return gg.index ? gg.toNonIndexed() : gg;
+  }
+
+  // snap pegs hang down from the front half into holes in the rails of the back half
+  // Straight, smooth friction-fit pegs: plain round pegs on the front half press into plain round holes in the back-half rails.
+  // slot-shaped (obround) outline, w across x and l along y, centred on (x, y)
+  function stadium(x, y, w, l) {
+    const r = w / 2, h = Math.max(0, l / 2 - r), s = new THREE.Shape();
+    s.moveTo(x + r, y - h); s.lineTo(x + r, y + h); s.absarc(x, y + h, r, 0, Math.PI, false);
+    s.lineTo(x - r, y - h); s.absarc(x, y - h, r, Math.PI, 2 * Math.PI, false);
+    return s;
+  }
+  function pegSpec(P, frameW, frameH, zs) {
+    const pw = Math.max(1.6, Math.min(3.2, P.wall - 1.8));                              // peg width across the rail
+    const hp = Math.max(1.2, Math.min(2.6, (zs == null ? 3.8 : zs - 1.2) - 0.4));   // keep >= 0.8 mm of back plate under the hole
+    const fit = P.pegFit == null ? 0.05 : P.pegFit;                                     // radial clearance of the hole
+    const n = Math.max(2, 2 * Math.round(frameH / 44)), pts = [];
+    for (let i = 0; i < n; i++) { const y = frameH * (i + 0.5) / n; pts.push([P.wall / 2, y]); pts.push([frameW - P.wall / 2, y]); }
+    const pl = Math.max(pw, Math.min(P.pegL == null ? 6 : P.pegL, frameH / n - 3));      // peg length along the rail
+    return { pw, pl, fit, hp, pts, hd: hp + 0.4, gLo: 0, gHi: 0 };
+  }
+  function pegGeoms(peg, zs) {
+    const out = [], ch = Math.min(0.3, peg.pw * 0.12);
+    peg.pts.forEach(([x, y]) => {
+      out.push(extrude([stadium(x, y, peg.pw - 2 * ch, peg.pl - 2 * ch)], zs - peg.hp, ch));                 // lead-in at the tip
+      out.push(extrude([stadium(x, y, peg.pw, peg.pl)], zs - peg.hp + ch, peg.hp - ch + 0.3));              // straight shank, overlaps the wall
+    });
+    return out;
+  }
+
+  // back half: back plate (magnet pockets) + lower walls up to the split plane zs, with peg holes
+  function backHalf(c) {
+    const { frameW, frameH, cr, backT, zs, pockets, peg, wallFactory, plateShape } = c;
+    const hb = zs - peg.hd;
+    const zsList = uniq([0, backT, zs, hb, zs + peg.gLo, zs + peg.gHi].concat(pockets.map(p => Math.min(p.d, backT))).filter(z => z >= 0 && z <= zs + 1e-9));
+    const parts = [];
+    for (let i = 0; i < zsList.length - 1; i++) {
+      const za = zsList[i], zb = zsList[i + 1], mid = (za + zb) / 2, plate = zb <= backT + 1e-9;
+      const shapes = plate ? [plateShape()] : wallFactory();
+      if (plate) pockets.forEach(p => { if (p.d > mid) shapes[0].holes.push(circleHole(p.x, p.y, p.r)); });
+      if (mid > hb) {
+        peg.pts.forEach(([x, y]) => { const sh = plate ? shapes[0] : (x < frameW / 2 ? shapes[0] : shapes[1]); sh.holes.push(stadium(x, y, peg.pw + 2 * peg.fit, peg.pl + 2 * peg.fit)); });
+      }
+      parts.push(extrude(shapes, za, zb - za));
+    }
+    return parts;
+  }
+
+  function railShapes(P, frameW, H, cr) {
+    const rc = Math.max(cr, 0.01);
+    const mk = () => {
+      const Lr = new THREE.Shape();
+      Lr.moveTo(rc, 0); Lr.lineTo(P.wall, 0); Lr.lineTo(P.wall, H); Lr.lineTo(rc, H);
+      Lr.absarc(rc, H - rc, rc, Math.PI / 2, Math.PI, false); Lr.lineTo(0, rc); Lr.absarc(rc, rc, rc, Math.PI, 1.5 * Math.PI, false);
+      const Rr = new THREE.Shape();
+      Rr.moveTo(frameW - P.wall, 0); Rr.lineTo(frameW - rc, 0); Rr.absarc(frameW - rc, rc, rc, -Math.PI / 2, 0, false);
+      Rr.lineTo(frameW, H - rc); Rr.absarc(frameW - rc, H - rc, rc, 0, Math.PI / 2, false); Rr.lineTo(frameW - P.wall, H);
+      return [Lr, Rr];
+    };
+    return mk;
+  }
+
+  // ---------- DESIGN 1: closed housing, grip tabs through end-wall slots, two-piece (split at mid-strip) ----------
+  function build1(opts, font) {
+    const P = Object.assign({}, DEFAULTS, opts);
+    const grooveMode = !!opts && opts.hold === 'groove';       // design 1 default stays magnets
+    if (grooveMode) P.magLock = false;
+    const warnings = [];
+    const cr = Math.max(0, Math.min(P.corner, P.wall - 0.2));
+    const sliderW = P.winW + 2 * P.lap;
+    const chanW = sliderW + 2 * P.clr;
+    const frameW = chanW + 2 * P.wall;
+    const Hc = 3 * P.winH;                         // closed channel: strip body is 2 cells, travel is 1 cell
+    const frameH = Hc + 2 * P.wall;
+    const r = P.magD / 2;
+
+    const flush = P.tabFlush !== false;
+    if (flush) P.tabL = P.winH + P.wall;          // retracted tab tip lands exactly on the housing end face
+    else if (P.tabL < P.wall + 4) { warnings.push('Grip tab raised to ' + (P.wall + 4) + ' mm so it sticks out of the end wall.'); P.tabL = P.wall + 4; }
+    if (!flush && P.tabL > P.winH - 1) { warnings.push('Grip tab shortened to ' + (P.winH - 1) + ' mm so it stays hidden at the other end.'); P.tabL = P.winH - 1; }
+    P.tabW = Math.min(P.tabW, sliderW - 8);
+    const sliderL = 2 * P.winH + 2 * P.tabL;
+
+    const ridgeH = P.clr + P.detent, D = ridgeH + 0.25;
+    const needT = P.magLock ? P.magDepth + 0.4 + P.textD : (grooveMode ? D + 0.4 + P.textD : P.textD + 0.8);
+    if (P.sliderT < needT - 1e-6) { warnings.push('Strip thickened to ' + needT.toFixed(1) + ' mm to fit the ' + (grooveMode ? 'grooves' : 'magnets') + ' and text.'); P.sliderT = needT; }
+
+    const sideOn = P.mount === 'magnets';
+    const needBack = (P.magLock || sideOn) ? P.magDepth + P.magSkin : 0;
+    if (P.backT < needBack - 1e-6) { P.backT = needBack; warnings.push('Back plate raised to ' + needBack.toFixed(1) + ' mm to fit the magnets.'); }
+    const backT = P.backT;
+    const chanT = P.sliderT + P.clr;
+    const fz = backT + chanT;                       // front plate underside
+    const zs = backT + chanT / 2;                   // split plane: middle of the strip slot
+    const slotW = P.tabW + 2 * P.clr;
+    const wy = P.wall + P.winH;                     // window bottom
+
+    const pockets = [];
+    if (P.magLock) pockets.push({ x: frameW / 2, y: wy + P.winH / 2, d: P.magDepth, r });
+    if (sideOn) {
+      const sideW = (frameW - P.winW) / 2;
+      if (sideW - P.magD < 1.0) warnings.push('Side magnets will not fit beside the window. Widen the strip margin or side wall, or use a smaller magnet.');
+      else { pockets.push({ x: sideW / 2, y: frameH / 2, d: P.magDepth, r }); pockets.push({ x: frameW - sideW / 2, y: frameH / 2, d: P.magDepth, r }); }
+    }
+    const peg = pegSpec(P, frameW, frameH, zs);
+
+    // wall pieces: two C shapes, slotted through each end wall for the grip tabs
+    const sx0 = frameW / 2 - slotW / 2, sx1 = frameW / 2 + slotW / 2, rc = Math.max(cr, 0.01);
+    const wallFactory = () => {
+      const Lc = new THREE.Shape();
+      Lc.moveTo(rc, 0); Lc.lineTo(sx0, 0); Lc.lineTo(sx0, P.wall); Lc.lineTo(P.wall, P.wall); Lc.lineTo(P.wall, frameH - P.wall); Lc.lineTo(sx0, frameH - P.wall); Lc.lineTo(sx0, frameH); Lc.lineTo(rc, frameH);
+      Lc.absarc(rc, frameH - rc, rc, Math.PI / 2, Math.PI, false); Lc.lineTo(0, rc); Lc.absarc(rc, rc, rc, Math.PI, 1.5 * Math.PI, false);
+      const Rc = new THREE.Shape();
+      Rc.moveTo(sx1, 0); Rc.lineTo(frameW - rc, 0); Rc.absarc(frameW - rc, rc, rc, -Math.PI / 2, 0, false); Rc.lineTo(frameW, frameH - rc);
+      Rc.absarc(frameW - rc, frameH - rc, rc, 0, Math.PI / 2, false); Rc.lineTo(sx1, frameH); Rc.lineTo(sx1, frameH - P.wall); Rc.lineTo(frameW - P.wall, frameH - P.wall);
+      Rc.lineTo(frameW - P.wall, P.wall); Rc.lineTo(sx1, P.wall); Rc.lineTo(sx1, 0);
+      return [Lc, Rc];
+    };
+    const plateShape = () => rrect(new THREE.Shape(), 0, 0, frameW, frameH, cr);
+
+    // one ridge on the floor at the window centre; the strip has a groove at the centre of each word cell
+    const hb = 1.3, tip = 0.3, ridgeY = wy + P.winH / 2, rW = Math.min(30, chanW * 0.5);
+    const ridges = grooveMode ? [prism([[ridgeY - hb, backT - 0.05], [ridgeY + hb, backT - 0.05], [ridgeY + tip, backT + ridgeH], [ridgeY - tip, backT + ridgeH]], frameW / 2 - rW / 2, rW)] : [];
+    const base = merge(backHalf({ frameW, frameH, cr, backT, zs, pockets, peg, wallFactory, plateShape }).concat(ridges));
+    const cp = [extrude(wallFactory(), zs, fz - zs)];
+    const fs = plateShape();
+    const wx = (frameW - P.winW) / 2;
+    const win = new THREE.Path(); win.moveTo(wx, wy); win.lineTo(wx, wy + P.winH); win.lineTo(wx + P.winW, wy + P.winH); win.lineTo(wx + P.winW, wy); win.lineTo(wx, wy);
+    fs.holes.push(win);
+    cp.push(extrude([fs], fz, P.frontT));
+    pegGeoms(peg, zs).forEach(g => cp.push(g));
+    const cover = merge(cp);
+
+    // ---- STRIP ----
+    const tx0 = (sliderW - P.tabW) / 2, tx1 = tx0 + P.tabW, bY0 = P.tabL, bY1 = P.tabL + 2 * P.winH;
+    const outline = () => {
+      const s = new THREE.Shape();
+      s.moveTo(tx0, 0); s.lineTo(tx1, 0); s.lineTo(tx1, bY0); s.lineTo(sliderW, bY0); s.lineTo(sliderW, bY1); s.lineTo(tx1, bY1);
+      s.lineTo(tx1, sliderL); s.lineTo(tx0, sliderL); s.lineTo(tx0, bY1); s.lineTo(0, bY1); s.lineTo(0, bY0); s.lineTo(tx0, bY0); s.lineTo(tx0, 0);
+      return s;
+    };
+    const baseD = P.sliderT - P.textD, cx = sliderW / 2;
+    const cellB = bY0 + P.winH / 2, cellA = bY0 + P.winH * 1.5;
+    const sliderParts = [];
+    if (P.magLock) {
+      const s = outline();
+      [cellB, cellA].forEach(y => s.holes.push(circleHole(cx, y, r)));
+      sliderParts.push(extrude([s], 0, P.magDepth));
+      sliderParts.push(extrude([outline()], P.magDepth, baseD - P.magDepth));
+    } else if (grooveMode) {
+      const hw0 = hb + 0.8, hwT = tip + 0.2;                       // groove half-width at the back face / at its bottom
+      sliderParts.push(extrude([rectS(tx0, 0, P.tabW, bY0 + 0.001)], 0, D));
+      sliderParts.push(extrude([rectS(tx0, bY1 - 0.001, P.tabW, sliderL - bY1 + 0.001)], 0, D));
+      sliderParts.push(prism([[bY0, 0], [cellB - hw0, 0], [cellB - hwT, D], [bY0, D]], 0, sliderW));
+      sliderParts.push(prism([[cellB + hw0, 0], [cellA - hw0, 0], [cellA - hwT, D], [cellB + hwT, D]], 0, sliderW));
+      sliderParts.push(prism([[cellA + hw0, 0], [bY1, 0], [bY1, D], [cellA + hwT, D]], 0, sliderW));
+      sliderParts.push(extrude([outline()], D, baseD - D));
+    } else sliderParts.push(extrude([outline()], 0, baseD));
+    const textMargin = 0.12 * P.winH;
+    const maxW = P.winW - 2 * textMargin, maxH = P.winH * P.textScale;
+    const textShapes = wordShapes(font, P.wordA, maxW, maxH, cx, cellA).concat(wordShapes(font, P.wordB, maxW, maxH, cx, cellB));
+    const tp = textParts(P, textShapes, outline, baseD, warnings);
+    tp.strip.forEach(g => sliderParts.push(g));
+    const slider = merge(sliderParts);
+    const text = tp.inlay.length ? merge(tp.inlay) : null;
+
+    const sliderX = (frameW - sliderW) / 2;
+    const sliderZ = backT + P.clr / 2;
+    const sliderY = f => P.wall - P.tabL + (1 - f) * P.winH;       // f=0 bottom word in window, f=1 top word
+    return { P, design: 1, base, cover, slider, text, dims: { sliderW, chanW, frameW, frameH, chanT, sliderL, fz, zs, totalT: fz + P.frontT, nMag: pockets.length, Hc, slotW, tabL: P.tabL, ridgeH, grooveD: D }, sliderX, sliderZ, sliderY, warnings };
+  }
+
+  // ---------- DESIGN 2: solid sleeve (no window). The strip pokes out and shows the current word. ----------
+  function build2(opts, font) {
+    const P = Object.assign({}, DEFAULTS, opts);
+    const magnetMode = P.hold === 'magnet';
+    P.magLock = magnetMode;
+    const warnings = [];
+    const cr = Math.max(0, Math.min(P.corner, P.wall - 0.2));
+    const c = P.winH;                               // word cell height
+    const bM = P.hideM;                             // margin that keeps the hidden word covered
+    const sliderW = P.winW + 2 * P.lap;
+    const chanW = sliderW + 2 * P.clr;
+    const frameW = chanW + 2 * P.wall;
+    const H = c + 2 * bM;                           // sleeve length
+    const g = 2 * bM;                               // blank gap between the two words on the strip
+    const L = 2 * c + g;                            // strip length
+    const T = c + g;                                // travel between the two states
+    const r = P.magD / 2;
+
+    const ridgeH = P.clr + P.detent, D = ridgeH + 0.25;
+    const e = Math.min(P.grooveE, c / 2 - 2);       // groove inset from the strip end
+    const pinOn = P.stopPin !== false;
+    const pinR = 1.5, slotW = 2 * pinR + 0.6, slotCl = 0.3;
+    let needT = (magnetMode ? P.magDepth : D) + 0.4 + P.textD;
+    if (pinOn) needT = Math.max(needT, P.textD + 0.8 + P.clr + 0.7 + 0.05);   // room for a slot deep enough for the pin
+    if (P.sliderT < needT - 1e-6) { warnings.push('Strip thickened to ' + needT.toFixed(1) + ' mm to fit the ' + (pinOn ? 'stop pin slot, ' : '') + (magnetMode ? 'magnets' : 'grooves') + ' and text.'); P.sliderT = needT; }
+    const chanT = P.sliderT + P.clr;
+
+    const sideOn = P.mount === 'magnets';
+    const needBack = (sideOn || magnetMode) ? P.magDepth + P.magSkin : 0;
+    if (P.backT < needBack - 1e-6) { P.backT = needBack; warnings.push('Back plate raised to ' + needBack.toFixed(1) + ' mm to fit the magnets.'); }
+    const backT = P.backT, fz = backT + chanT, zs = backT + chanT / 2;
+
+    const plateShape = () => rrect(new THREE.Shape(), 0, 0, frameW, H, cr);
+    const wallFactory = railShapes(P, frameW, H, cr);
+    const pockets = [];
+    if (magnetMode) pockets.push({ x: frameW / 2, y: H / 2, d: P.magDepth, r });
+    if (sideOn) {
+      const sideW = (frameW - chanW) / 2 + P.lap;
+      if (sideW - P.magD < 1.0) warnings.push('Side magnets will not fit on the sleeve. Use a smaller magnet or a wider side wall.');
+      else { pockets.push({ x: sideW / 2, y: H / 2, d: P.magDepth, r }); pockets.push({ x: frameW - sideW / 2, y: H / 2, d: P.magDepth, r }); }
+    }
+
+    // stop pin (magnet mode): a round pin on the sleeve floor rides in a blind slot on the strip's back face
+    const sd = Math.min(1.6, P.sliderT - P.textD - 0.8);          // slot depth
+    const hp = sd - 0.1;                                           // pin height above the floor
+    const ridgeHalf = Math.min(30, chanW * 0.5) / 2;
+    const pinX = frameW / 2 + Math.min(magnetMode ? 12 : ridgeHalf + pinR + 1.5, chanW / 2 - pinR - 1), pinY = H / 2;
+    if (pinOn && (sd < 0.9 || hp < P.clr + 0.5)) warnings.push('Strip is too thin for the stop pin. Raise the strip thickness.');
+    const pinGeom = pinOn ? extrude([circleShape(pinX, pinY, pinR)], backT - 0.05, hp + 0.05) : null;
+
+    // two ridges on the floor, near the ends of the sleeve
+    const y0A = bM, y0B = bM - T;
+    const r1 = y0A + e, r2 = y0B + (L - e);
+    const rW = Math.min(30, chanW * 0.5), hb = 1.3, tip = 0.3;
+    const ridges = magnetMode ? [] : [r1, r2].map(yc => prism([[yc - hb, backT - 0.05], [yc + hb, backT - 0.05], [yc + tip, backT + ridgeH], [yc - tip, backT + ridgeH]], frameW / 2 - rW / 2, rW));
+
+    let base = null, cover;
+    const split = !!P.split;
+    if (split) {
+      const peg = pegSpec(P, frameW, H, zs);
+      base = merge(backHalf({ frameW, frameH: H, cr, backT, zs, pockets, peg, wallFactory, plateShape }).concat(ridges, pinGeom ? [pinGeom] : []));
+      const cp = [extrude(wallFactory(), zs, fz - zs), extrude([plateShape()], fz, P.frontT)];
+      pegGeoms(peg, zs).forEach(gm => cp.push(gm));
+      cover = merge(cp);
+    } else {
+      const parts = [];
+      if (pockets.length) {
+        const s = plateShape(); pockets.forEach(p => s.holes.push(circleHole(p.x, p.y, p.r)));
+        parts.push(extrude([s], 0, P.magDepth)); parts.push(extrude([plateShape()], P.magDepth, backT - P.magDepth));
+      } else parts.push(extrude([plateShape()], 0, backT));
+      parts.push(extrude(wallFactory(), backT, chanT));
+      parts.push(extrude([plateShape()], fz, P.frontT));
+      ridges.forEach(x => parts.push(x));
+      if (pinGeom) parts.push(pinGeom);
+      cover = merge(parts);
+    }
+
+    // ---- strip: two word cells with a gap, end grooves on the back face ----
+    const baseD = P.sliderT - P.textD, cx = sliderW / 2;
+    const cellB = c / 2, cellA = c + g + c / 2;
+    const sp = [];
+    if (magnetMode) {
+      // slot spans the full travel plus the pin width. One-piece housings need it open at the tip so the strip can be slid in.
+      const sx = pinX - frameW / 2 + cx;
+      const sY1 = pinY - y0A - pinR - slotCl, sY2 = pinY - y0B + pinR + slotCl;
+      const openTip = !split;
+      const mkLayer = (withPockets, withSlot) => {
+        let sh;
+        if (withSlot && openTip) {
+          const xa = sx - slotW / 2, xb = sx + slotW / 2;
+          sh = new THREE.Shape();
+          sh.moveTo(0, 0); sh.lineTo(sliderW, 0); sh.lineTo(sliderW, L); sh.lineTo(xb, L); sh.lineTo(xb, sY1); sh.lineTo(xa, sY1); sh.lineTo(xa, L); sh.lineTo(0, L); sh.lineTo(0, 0);
+        } else {
+          sh = rectS(0, 0, sliderW, L);
+          if (withSlot) { const h = new THREE.Path(); const xa = sx - slotW / 2, xb = sx + slotW / 2; h.moveTo(xa, sY1); h.lineTo(xa, sY2); h.lineTo(xb, sY2); h.lineTo(xb, sY1); h.lineTo(xa, sY1); sh.holes.push(h); }
+        }
+        if (withPockets) [cellB, cellA].forEach(y => sh.holes.push(circleHole(cx, y, r)));
+        return sh;
+      };
+      const zk = uniq([0, P.magDepth].concat(pinOn ? [Math.min(sd, baseD)] : []).sort((a, b) => a - b));
+      for (let i = 0; i < zk.length - 1; i++) {
+        const mid = (zk[i] + zk[i + 1]) / 2;
+        sp.push(extrude([mkLayer(mid < P.magDepth, pinOn && mid < sd)], zk[i], zk[i + 1] - zk[i]));
+      }
+      const zTop = Math.max.apply(null, zk);
+      sp.push(extrude([rectS(0, 0, sliderW, L)], zTop, baseD - zTop));
+    } else {
+      const fw = 2.0, Rn = D * 1.5;
+      const a1 = e - fw / 2, b1 = e + fw / 2;
+      const a2 = L - e - fw / 2, b2 = L - e + fw / 2;
+      const sx = pinX - frameW / 2 + cx, xa = sx - slotW / 2, xb = sx + slotW / 2;
+      const sY1 = pinY - y0A - pinR - slotCl, sY2 = pinY - y0B + pinR + slotCl;
+      const gp = prof => pinOn ? [prism(prof, 0, xa), prism(prof, xb, sliderW - xb)] : [prism(prof, 0, sliderW)];
+      gp([[0, 0], [a1, 0], [a1, D], [0, D]]).forEach(x => sp.push(x));
+      gp([[b1 + Rn, 0], [a2 - Rn, 0], [a2, D], [b1, D]]).forEach(x => sp.push(x));
+      gp([[b2, 0], [L, 0], [L, D], [b2, D]]).forEach(x => sp.push(x));
+      if (pinOn) {
+        const mkSlab = () => {
+          let sh;
+          if (!split) {
+            sh = new THREE.Shape();
+            sh.moveTo(0, 0); sh.lineTo(sliderW, 0); sh.lineTo(sliderW, L); sh.lineTo(xb, L); sh.lineTo(xb, sY1); sh.lineTo(xa, sY1); sh.lineTo(xa, L); sh.lineTo(0, L); sh.lineTo(0, 0);
+          } else {
+            sh = rectS(0, 0, sliderW, L);
+            const h = new THREE.Path(); h.moveTo(xa, sY1); h.lineTo(xa, sY2); h.lineTo(xb, sY2); h.lineTo(xb, sY1); h.lineTo(xa, sY1); sh.holes.push(h);
+          }
+          return sh;
+        };
+        const zt = Math.min(sd, baseD);
+        sp.push(extrude([mkSlab()], D, zt - D));
+        sp.push(extrude([rectS(0, 0, sliderW, L)], zt, baseD - zt));
+      } else sp.push(extrude([rectS(0, 0, sliderW, L)], D, baseD - D));
+    }
+    const textMargin = 0.12 * c;
+    const maxW = P.winW - 2 * textMargin, maxH = c * P.textScale;
+    const textShapes = wordShapes(font, P.wordA, maxW, maxH, cx, cellA).concat(wordShapes(font, P.wordB, maxW, maxH, cx, cellB));
+    const tp = textParts(P, textShapes, () => rectS(0, 0, sliderW, L), baseD, warnings);
+    tp.strip.forEach(g => sp.push(g));
+    const slider = merge(sp);
+    const text = tp.inlay.length ? merge(tp.inlay) : null;
+
+    const sliderX = (frameW - sliderW) / 2;
+    const sliderZ = backT + P.clr / 2;
+    const sliderY = f => y0B + f * T;
+    const yMin = y0B, yMax = y0A + L;
+    return { P, design: 2, base, cover, slider, text,
+      dims: { sliderW, chanW, frameW, frameH: H, chanT, sliderL: L, fz, zs, totalT: fz + P.frontT, nMag: pockets.length, stopPin: pinOn, pinX, ridgeH, grooveD: D, travel: T, yMin, yMax, r1, r2, viewCy: (yMin + yMax) / 2, viewSpan: Math.max(frameW, yMax - yMin) },
+      sliderX, sliderZ, sliderY, warnings };
+  }
+
+  function build(opts, font) { return (opts && opts.design === 2) ? build2(opts, font) : build1(opts, font); }
+
+  // Print-ready parts for the chosen design: [{key, file, geom}]
+  function printParts(b) {
+    const list = [];
+    if (b.design === 2 && !b.base) {
+      const h = b.cover.clone(); h.rotateX(Math.PI / 2);     // one piece: stand it on its end so the sleeve is vertical
+      list.push({ key: 'cover', file: '1_housing_standing.stl', geom: printReady(h) });
+      list.push({ key: 'slider', file: '2_strip_back-down.stl', geom: printReady(b.slider) });
+      if (b.text) list.push({ key: 'text', file: '3_strip_text_inlay.stl', geom: printLike(b.text, b.slider) });
+    } else {
+      list.push({ key: 'base', file: '1_back-half_back-down.stl', geom: printReady(b.base) });
+      list.push({ key: 'cover', file: '2_front-half_front-down.stl', geom: coverPrint(b.cover) });
+      list.push({ key: 'slider', file: '3_strip_back-down.stl', geom: printReady(b.slider) });
+      if (b.text) list.push({ key: 'text', file: '4_strip_text_inlay.stl', geom: printLike(b.text, b.slider) });
+    }
+    return list;
+  }
+
+  // ---------- STL / ZIP ----------
+  function toBinaryStl(geom, name) {
+    const g = geom.index ? geom.toNonIndexed() : geom;
+    const pos = g.attributes.position.array;
+    const nTri = pos.length / 9;
+    const buf = new ArrayBuffer(84 + nTri * 50);
+    const dv = new DataView(buf);
+    const head = (name || 'sign').slice(0, 70);
+    for (let i = 0; i < head.length; i++) dv.setUint8(i, head.charCodeAt(i) & 127);
+    dv.setUint32(80, nTri, true);
+    let o = 84;
+    for (let t = 0; t < nTri; t++) {
+      const i = t * 9;
+      const ax = pos[i], ay = pos[i + 1], az = pos[i + 2], bx = pos[i + 3], by = pos[i + 4], bz = pos[i + 5], cx = pos[i + 6], cy = pos[i + 7], cz = pos[i + 8];
+      let nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+      let ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+      let nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      dv.setFloat32(o, nx, true); dv.setFloat32(o + 4, ny, true); dv.setFloat32(o + 8, nz, true);
+      for (let k = 0; k < 9; k++) dv.setFloat32(o + 12 + k * 4, pos[i + k], true);
+      dv.setUint16(o + 48, 0, true); o += 50;
+    }
+    return new Uint8Array(buf);
+  }
+
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+
+  function makeZip(files) { // files: [{name, data:Uint8Array}] stored, no compression
+    const enc = new TextEncoder();
+    const chunks = [], central = []; let offset = 0;
+    files.forEach(f => {
+      const name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+      lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      chunks.push(new Uint8Array(lh.buffer), name, f.data);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+      ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + size;
+    });
+    let csize = 0; central.forEach(c => csize += c.length);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, csize, true); end.setUint32(16, offset, true);
+    const all = chunks.concat(central, [new Uint8Array(end.buffer)]);
+    let total = 0; all.forEach(c => total += c.length);
+    const out = new Uint8Array(total); let p = 0; all.forEach(c => { out.set(c, p); p += c.length; });
+    return out;
+  }
+
+  // Move geometry so it sits at z=0 and is centred in XY (print-ready), returns a clone
+  function printReady(geom) {
+    const g = geom.clone(); g.computeBoundingBox(); const b = g.boundingBox;
+    g.translate(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -b.min.z);
+    return g;
+  }
+
+
+  // same placement as printReady(ref), so the inlay stays seated in the strip's recess
+  function printLike(geom, ref) {
+    const r = ref.clone(); r.computeBoundingBox(); const b = r.boundingBox;
+    const g = geom.clone(); g.translate(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -b.min.z);
+    return g;
+  }
+
+  // 3MF (a zip of XML). parts: printParts() output. The strip and its inlay become one object with two
+  // components (two filaments in the slicer); the rest are laid out in a row with a gap.
+  function toThreeMF(parts, title) {
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const mesh = geom => {
+      const g = geom.index ? geom.toNonIndexed() : geom, p = g.attributes.position.array;
+      const map = new Map(), vs = [], ts = [];
+      const vid = (x, y, z) => { const k = x.toFixed(4) + ',' + y.toFixed(4) + ',' + z.toFixed(4); let i = map.get(k); if (i === undefined) { i = vs.length / 3; map.set(k, i); vs.push(+x.toFixed(4), +y.toFixed(4), +z.toFixed(4)); } return i; };
+      for (let i = 0; i < p.length; i += 9) {
+        const a = vid(p[i], p[i + 1], p[i + 2]), b = vid(p[i + 3], p[i + 4], p[i + 5]), c = vid(p[i + 6], p[i + 7], p[i + 8]);
+        if (a !== b && b !== c && a !== c) ts.push(a, b, c);
+      }
+      let x = '<mesh><vertices>';
+      for (let i = 0; i < vs.length; i += 3) x += '<vertex x="' + vs[i] + '" y="' + vs[i + 1] + '" z="' + vs[i + 2] + '"/>';
+      x += '</vertices><triangles>';
+      for (let i = 0; i < ts.length; i += 3) x += '<triangle v1="' + ts[i] + '" v2="' + ts[i + 1] + '" v3="' + ts[i + 2] + '"/>';
+      return x + '</triangles></mesh>';
+    };
+    const box = geom => { geom.computeBoundingBox(); return geom.boundingBox; };
+    let id = 1, objs = '', items = '', cursor = 0;
+    const gap = 10;
+    const by = k => parts.find(p => p.key === k);
+    const place = (oid, w, depth) => {
+      const cx = cursor + w / 2; cursor += w + gap;
+      items += '<item objectid="' + oid + '" transform="1 0 0 0 1 0 0 0 1 ' + cx.toFixed(3) + ' 0 0"/>';
+    };
+    const single = (p, name, mat) => {
+      const oid = id++, b = box(p.geom);
+      objs += '<object id="' + oid + '" name="' + esc(name) + '" type="model" pid="1" pindex="' + mat + '">' + mesh(p.geom) + '</object>';
+      place(oid, b.max.x - b.min.x);
+    };
+    const base = by('base'), cover = by('cover'), slider = by('slider'), text = by('text');
+    if (base) single(base, 'Back half', 0);
+    if (cover) single(cover, base ? 'Front half' : 'Sleeve housing', 0);
+    if (slider) {
+      const sid = id++, b = box(slider.geom);
+      objs += '<object id="' + sid + '" name="Strip" type="model" pid="1" pindex="0">' + mesh(slider.geom) + '</object>';
+      if (text) {
+        const tid = id++;
+        objs += '<object id="' + tid + '" name="Text inlay" type="model" pid="1" pindex="1">' + mesh(text.geom) + '</object>';
+        const aid = id++;
+        objs += '<object id="' + aid + '" name="Strip with text" type="model"><components><component objectid="' + sid + '"/><component objectid="' + tid + '"/></components></object>';
+        place(aid, b.max.x - b.min.x);
+      } else place(sid, b.max.x - b.min.x);
+    }
+    const model = '<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">' +
+      '<metadata name="Title">' + esc(title || 'Toggle plate') + '</metadata><metadata name="Application">Toggle Plate Generator</metadata>' +
+      '<resources><basematerials id="1"><base name="Body" displaycolor="#E8E8E8FF"/><base name="Text" displaycolor="#2F9E7AFF"/></basematerials>' + objs + '</resources>' +
+      '<build>' + items + '</build></model>';
+    const enc = new TextEncoder();
+    return makeZip([
+      { name: '[Content_Types].xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>') },
+      { name: '_rels/.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>') },
+      { name: '3D/3dmodel.model', data: enc.encode(model) }
+    ]);
+  }
+
+  function coverPrint(geom) { const g = geom.clone(); g.rotateX(Math.PI); return printReady(g); }
+  return { DEFAULTS, build, printParts, toBinaryStl, toThreeMF, makeZip, printReady, coverPrint, crc32 };
+});
+</script>
+<script>
+const FONT_B64 = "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";
+(function(){
+  const E = SignEngine(THREE, opentype);
+  const $ = id => document.getElementById(id);
+  const b64 = atob(FONT_B64), fb = new Uint8Array(b64.length);
+  for (let i=0;i<b64.length;i++) fb[i]=b64.charCodeAt(i);
+  const font = opentype.parse(fb.buffer);
+
+  const state = { textMode:'inlay', mount:'tape', view:'asm', xray:false, design:'1', hold:'magnet' };
+  const numIds = ['textScale','textD','textFit','textCanal','winW','winH','sliderT','tabL','tabW','detent','hideM','grooveE','backT','frontT','wall','corner','clr','pegFit','pegL','magD','magDepth','magSkin'];
+
+  // ----- three.js scene -----
+  const canvas = $('view');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 1, 3000);
+  camera.up.set(0,0,1);
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f94, 0.85));
+  const key = new THREE.DirectionalLight(0xffffff, 0.7); key.position.set(-80,-120,200); scene.add(key);
+  const grid = new THREE.GridHelper(500, 50, 0x888888, 0xbbbbbb); grid.rotation.x = Math.PI/2; grid.material.transparent = true; grid.material.opacity = 0.18; scene.add(grid);
+
+  const mats = {
+    base: new THREE.MeshStandardMaterial({ color:0x6b747c, roughness:0.6, metalness:0.05, flatShading:true }),
+    cover: new THREE.MeshStandardMaterial({ color:0x3a4046, roughness:0.6, metalness:0.05, flatShading:true }),
+    slider: new THREE.MeshStandardMaterial({ color:0xe9e6df, roughness:0.6, metalness:0.0, flatShading:true }),
+    text: new THREE.MeshStandardMaterial({ color:0x1f6f5c, roughness:0.55, metalness:0.0, flatShading:true }),
+  };
+  const mBase = new THREE.Mesh(new THREE.BufferGeometry(), mats.base);
+  const mCover = new THREE.Mesh(new THREE.BufferGeometry(), mats.cover);
+  const mSlider = new THREE.Mesh(new THREE.BufferGeometry(), mats.slider);
+  const mText = new THREE.Mesh(new THREE.BufferGeometry(), mats.text);
+  scene.add(mBase, mCover, mSlider, mText);
+
+  let built = null, fitted = false;
+
+  function readParams(){
+    const p = { wordA:$('wordA').value.trim() || ' ', wordB:$('wordB').value.trim() || ' ', textMode:state.textMode, mount:state.mount, magLock:state.hold === 'magnet', split:$('split').checked, tabFlush:$('tabFlush').checked, stopPin:$('stopPin').checked, hold:state.hold, design:+state.design };
+    numIds.forEach(id => p[id] = parseFloat($(id).value));
+    p.textScale = (p.textScale||78)/100;
+    for (const k in p) if (typeof p[k]==='number' && !isFinite(p[k])) delete p[k];
+    return p;
+  }
+
+  function bboxSize(g){ g.computeBoundingBox(); const b = g.boundingBox; return { w:b.max.x-b.min.x, h:b.max.y-b.min.y }; }
+
+  function place(){
+    if (!built) return;
+    const f = parseFloat($('pos').value);
+    const G = state.view === 'asm' ? built.asm : built.prt;
+    mBase.visible = !!G.base; mBase.geometry = G.base || new THREE.BufferGeometry();
+    mCover.geometry = G.cover; mSlider.geometry = G.slider; mText.geometry = G.text || new THREE.BufferGeometry();
+    mText.visible = !!built.text;
+    if (state.view === 'asm') {
+      [mBase, mCover].forEach(m => m.position.set(0,0,0));
+      mSlider.position.set(built.sliderX, built.sliderY(f), built.sliderZ);
+      mText.position.copy(mSlider.position);
+      mCover.material.transparent = state.xray; mCover.material.opacity = state.xray ? 0.22 : 1; mCover.material.depthWrite = !state.xray; mCover.material.needsUpdate = true;
+    } else {
+      mCover.material.transparent = false; mCover.material.opacity = 1; mCover.material.depthWrite = true; mCover.material.needsUpdate = true;
+      let x = 0; const gap = 12; const order = [[mBase,G.base],[mCover,G.cover],[mSlider,G.slider],[mText,G.text]].filter(o => o[1]);
+      built.layout = [];
+      order.forEach(([m,g]) => { if (!g) return; const s = bboxSize(g); m.position.set(x + s.w/2, 0, 0); built.layout.push([x, x + s.w]); x += s.w + gap; });
+      built.layoutW = x - gap;
+    }
+  }
+
+  function rebuild(){
+    let b;
+    try { b = E.build(readParams(), font); } catch(e){ console.error(e); $('dims').textContent = 'Could not build: ' + e.message; return; }
+    [mBase, mCover, mSlider, mText].forEach(m => { if (m.geometry) m.geometry.dispose(); });
+    if (built) { ['base','cover','slider','text'].forEach(k => { if (built.prt[k]) built.prt[k].dispose(); if (built.asm[k]) built.asm[k].dispose(); }); }
+    b.asm = { base:b.base, cover:b.cover, slider:b.slider, text:b.text };
+    b.parts = E.printParts(b);
+    b.prt = { base:null, cover:null, slider:null, text:null }; b.parts.forEach(p => b.prt[p.key] = p.geom);
+    built = b;
+    $('showA').textContent = b.P.wordA; $('showB').textContent = b.P.wordB;
+    const d = b.dims;
+    $('dims').innerHTML = '<b>Housing</b> ' + d.frameW.toFixed(1) + ' × ' + d.frameH.toFixed(1) + ' × ' + d.totalT.toFixed(1) + ' mm &nbsp; <b>Strip</b> ' + d.sliderW.toFixed(1) + ' × ' + d.sliderL.toFixed(1) + ' × ' + b.P.sliderT.toFixed(1) + ' mm' + (b.P.magLock ? ' &nbsp; <b>Magnets</b> ' + (2 + d.nMag) + ' × ' + (b.P.magD-0.1).toFixed(0) + ' × ' + b.P.magDepth.toFixed(1) + ' mm' : '') +
+      (b.design === 2 ? '<div>The word you see sticks out of the sleeve. Sleeve plus word is about ' + (d.frameH + b.P.winH + b.P.hideM).toFixed(0) + ' mm tall.</div>' : '') +
+      (b.warnings.length ? '<div class="warn">' + b.warnings.join('<br>') + '</div>' : '');
+    place(); updateButtons();
+    if (!fitted) { frameCamera(); fitted = true; }
+    $('dl').disabled = false; $('dl3').disabled = false;
+  }
+
+  function frameCamera(){
+    const d = built.dims;
+    let cx, cy, span;
+    if (state.view === 'asm') { cx = d.frameW/2; cy = d.viewCy !== undefined ? d.viewCy : d.frameH/2 + 6; span = d.viewSpan !== undefined ? d.viewSpan : Math.max(d.frameW, d.frameH + 20); }
+    else { cx = built.layoutW/2; cy = 0; span = Math.max(built.layoutW, d.sliderL); }
+    controls.target.set(cx, cy, 2);
+    const dist = span * 1.9 + 40;
+    camera.position.set(cx - dist*0.12, cy - dist*0.8, dist*0.6);
+    controls.update();
+  }
+
+  function updateButtons(){
+    const f = parseFloat($('pos').value);
+    $('showB').classList.toggle('on', f < 0.5); $('showA').classList.toggle('on', f >= 0.5);
+    $('vAsm').classList.toggle('on', state.view==='asm'); $('vPrint').classList.toggle('on', state.view==='print');
+    $('xray').classList.toggle('on', state.xray);
+    $('posChip').style.display = state.view==='asm' ? '' : 'none';
+    $('xray').parentElement.style.display = state.view==='asm' ? '' : 'none';
+  }
+
+  // ----- UI wiring -----
+  let timer = null; const sched = () => { clearTimeout(timer); timer = setTimeout(rebuild, 120); };
+  ['wordA','wordB', ...numIds].forEach(id => $(id).addEventListener('input', sched));
+  $('split').addEventListener('change', sched);
+  $('stopPin').addEventListener('change', sched);
+  $('tabFlush').addEventListener('change', () => { $('tabL').disabled = $('tabFlush').checked; sched(); });
+  $('tabL').disabled = $('tabFlush').checked;
+  document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+    const bt = e.target.closest('button'); if (!bt) return;
+    seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x===bt));
+    state[seg.id] = bt.dataset.v;
+    if (seg.id === 'textMode') document.querySelectorAll('.inl').forEach(e => e.classList.toggle('hide', state.textMode !== 'inlay'));
+    document.querySelectorAll('.can').forEach(e => e.classList.toggle('hide', state.textMode !== 'outline'));
+    if (seg.id === 'hold') $('stopPin').checked = bt.dataset.v === 'magnet';
+    if (seg.id === 'design') {
+      state.hold = state.design === '1' ? 'magnet' : 'groove';
+      document.querySelectorAll('#hold button').forEach(x => x.classList.toggle('on', x.dataset.v === state.hold));
+      $('stopPin').checked = state.hold === 'magnet';
+    }
+    if (seg.id === 'design' || seg.id === 'hold') applyDesign();
+    sched();
+  }));
+  const NOTES = {
+    '1': 'Closed housing, 3 cells tall. Only the word in the window shows. Grip tabs poke through slots in the end walls. The housing is two pieces, split through the middle of the strip: lay the strip in the back half, then press the front half on. No glue. Hold each word with magnets, or with a ridge in the housing that clicks into a groove behind each word.',
+    '2': 'Solid sleeve with no window. The strip slides through it, and the word that sticks out is the one showing. The other word hides inside. Hold each word with a groove near each end of the strip that catches a ridge in the sleeve (it also stops the strip sliding out), or with magnets (a magnet in the sleeve and one behind each word, no wear, plus a small stop pin so the strip cannot slide out). The sleeve can be a two-piece friction fit (split through the middle) or one piece.'
+  };
+  function applyDesign(){
+    const d2 = state.design === '2';
+    const magOn = state.hold === 'magnet', grooveOn = state.hold === 'groove';
+    document.querySelectorAll('.d1,.d2,.gv,.pol').forEach(e => {
+      const c = e.classList;
+      c.toggle('hide', (c.contains('d1') && d2) || (c.contains('d2') && !d2) || (c.contains('gv') && !grooveOn) || (c.contains('pol') && !magOn));
+    });
+    $('designNote').textContent = NOTES[state.design];
+    document.querySelector('.lw').textContent = d2 ? 'Word width' : 'Window width';
+    document.querySelector('.lh').textContent = d2 ? 'Word height' : 'Window height';
+    $('sliderT').value = magOn ? '3.4' : '2.4';
+    $('backT').value = magOn ? '3' : '1.6';
+    fitted = false;
+  }
+  applyDesign();
+  $('pos').addEventListener('input', () => { place(); updateButtons(); });
+  let anim = null;
+  function goTo(t){ cancelAnimationFrame(anim); const s = parseFloat($('pos').value), t0 = performance.now();
+    (function step(now){ const k = Math.min(1,(now-t0)/350), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
+      $('pos').value = s + (t-s)*e; place(); updateButtons(); if (k<1) anim = requestAnimationFrame(step); })(t0); }
+  $('showA').onclick = () => goTo(1); $('showB').onclick = () => goTo(0);
+  $('vAsm').onclick = () => { state.view='asm'; place(); updateButtons(); frameCamera(); };
+  $('vPrint').onclick = () => { state.view='print'; place(); updateButtons(); frameCamera(); };
+  $('xray').onclick = () => { state.xray = !state.xray; place(); updateButtons(); };
+  $('cFrame').oninput = e => { mats.cover.color.set(e.target.value); mats.base.color.set(e.target.value); mats.base.color.offsetHSL(0,0,0.15); };
+  $('cSlider').oninput = e => mats.slider.color.set(e.target.value);
+  $('cText').oninput = e => mats.text.color.set(e.target.value);
+
+  function resize(){ const r = canvas.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width/r.height; camera.updateProjectionMatrix(); }
+  addEventListener('resize', resize); resize();
+  (function loop(){ requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+  // ----- download -----
+  let downloads = null;
+  (window.claude && window.claude.use ? window.claude.use('downloads') : Promise.resolve(null)).then(d => { downloads = d; if (!d) { $('msg').textContent = 'Downloads are not available in this view.'; } }).catch(()=>{});
+  const doDownload = async fmt => {
+    if (!built) return;
+    if (!downloads) { $('msg').textContent = 'Downloads are not available in this view.'; return; }
+    const slug = (built.P.wordA + '-' + built.P.wordB).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'sign';
+    const is3 = fmt === '3mf';
+    const files = is3 ? [{ name:'toggle-plate-d' + built.design + '-' + slug + '.3mf', data:E.toThreeMF(built.parts, 'Toggle plate: ' + built.P.wordA + ' / ' + built.P.wordB) }] : built.parts.map(p => ({ name:p.file, data:E.toBinaryStl(p.geom, p.key) }));
+    const inlay = built.text ? 'Fills the text recess in the strip. Either load it with the strip in your slicer and give it a second color (they stay aligned), or print it on its own and press the letters into the recess from the front. The sides are flat and straight with no overhang. They are slightly undersized, so a drop of glue holds them. To make them tighter, lower "Letter fit" and reprint.\n' : '';
+    const magnets = built.P.magLock ? 'Press the magnets into the pockets from the back. The two strip magnets go in with the same face out; the back-plate magnet goes in the opposite way so they attract. Test with a spare magnet first.\n' : '';
+    const P0 = built.P;
+    const snapNote = 'Press the front half straight onto the back half so the smooth pegs push into the holes in the side rails. It is a friction fit with no clip. If it is too loose, lower "Peg fit" and reprint; if it will not go together, raise it. For a permanent join, put a drop of super glue on each peg before pressing together; the holes are a little deeper than the pegs so the glue has room.\n';
+    let readme;
+    if (built.design === 2) {
+      const mg = P0.hold === 'magnet', one = !built.base, pin = P0.stopPin !== false;
+      readme = 'Toggle plate (design 2, sleeve, ' + (one ? 'one piece' : 'two pieces') + ', ' + (mg ? 'magnets' : 'groove + ridge') + '): ' + P0.wordA + ' / ' + P0.wordB + '\n\n' +
+        'Print (no glue, no supports)\n' +
+        (one ? '  1_housing_standing.stl  already stood on its end so the sleeve is vertical. A brim helps.\n  2_strip_back-down.stl   back face on the bed, text recess up.\n' + (built.text ? '  3_strip_text_inlay.stl  ' + inlay : '')
+             : '  1_back-half_back-down.stl    back face on the bed. ' + (mg ? 'Magnet pocket' : 'Ridges') + ' and peg holes face up.\n  2_front-half_front-down.stl  front face on the bed. Pegs face up.\n  3_strip_back-down.stl        back face on the bed, text recess up.\n' + (built.text ? '  4_strip_text_inlay.stl       ' + inlay : '')) + '\n' +
+        'Assemble\n' +
+        (mg ? '  1. ' + magnets : '') +
+        (one ? '  ' + (mg ? '2' : '1') + '. Slide the strip into the sleeve' + (pin ? ' from the bottom end, ' + P0.wordA + ' tip first (the slot is open at that tip).' : ' from either end.') + (mg ? '' : ' It clicks as the grooves pass the two ridges.') + '\n'
+             : '  ' + (mg ? '2' : '1') + '. Lay the strip in the back half' + (mg ? '' : ' with an end groove sitting on a ridge') + (pin ? ' and the slot on the back of the strip dropped over the round pin' : '') + '. Nothing has to bend.\n  ' + (mg ? '3' : '2') + '. ' + snapNote) +
+        '  The word that sticks out is the one showing. Push or pull the strip one step to swap words.\n' +
+        (mg ? '  The magnets hold each word centered under the sleeve. ' + (!pin ? 'The stop pin is switched off, so do not pull the strip all the way out. ' : (one ? 'A round pin on the sleeve floor rides in a slot on the back of the strip. The slot is open at one tip so the strip can slide in; it stops the strip from being pulled out one way, but the other way it can still be pulled out (the printed sleeve is one piece). Choose the two-piece housing if you want a stop in both directions. ' : 'A round pin on the back-half floor rides in a slot on the back of the strip and stops it at both ends, so it cannot be pulled out. ')) + 'If the hold is too strong, increase the skin over the sleeve magnet; if too weak, lower it or use thicker magnets.\n'
+            : '  Each end groove has a straight wall on its outer side. If you push too far, the ridge hits that wall and the strip stays in. If the strip is too loose, raise "Groove grip". If it is too stiff, lower it or raise the clearance.\n' + (pin ? (one ? '  The extra stop pin rides in a slot on the back of the strip. The slot is open at the ' + P0.wordA + ' tip so the strip can slide in, so it stops the strip one way only. Use the two-piece housing for a stop both ways.\n' : '  The extra stop pin on the back-half floor rides in a slot on the back of the strip and stops it at both ends.\n') : ''));
+    } else {
+      readme = 'Toggle plate (design 1, window housing): ' + P0.wordA + ' / ' + P0.wordB + '\n\n' +
+        'Print (no glue, no supports)\n' +
+        '  1_back-half_back-down.stl    back face on the bed.' + (P0.magLock || P0.mount === 'magnets' ? ' Magnet pockets open at the bed.' : '') + '\n' +
+        '  2_front-half_front-down.stl  front face on the bed. Pegs face up.\n' +
+        '  3_strip_back-down.stl        back face on the bed, text recess up. One piece, grip tabs included.\n' +
+        (built.text ? '  4_strip_text_inlay.stl       ' + inlay : '') + '\n' +
+        'Assemble\n' +
+        (P0.magLock ? '  1. ' + magnets : '') +
+        '  ' + (P0.magLock ? '2' : '1') + '. Lay the strip in the back half with the grip tabs resting in the slots in the end walls. Nothing has to bend.\n' +
+        '  ' + (P0.magLock ? '3' : '2') + '. ' + snapNote +
+        '  Pull a grip tab to switch words. The strip body stops against the end walls, so it cannot come out.' + (P0.tabFlush !== false ? ' The tab that is pushed in sits flush with the end of the housing.' : '') + '\n' +
+        (P0.hold === 'groove' ? '  A ridge on the back-half floor clicks into a groove at the centre of each word on the strip, which holds the word in the window. If the strip is too loose, raise "Groove grip". If it is too stiff, lower it or raise the clearance.\n' : '');
+    }
+    if (P0.textMode === 'outline') readme += '\nPainting\n  The words are part of the strip, so there is no extra part to fit. A thin canal traces the outline of each letter. Brush paint on the letters and the canal stops it creeping onto the plate. Wipe any stray paint off the plate before it dries.\n';
+    if (is3) readme = 'The .3mf file in this zip holds every part laid out in a row, in millimeters. Unzip it and open the .3mf in your slicer (Bambu Studio, OrcaSlicer, PrusaSlicer, Cura). The strip and its text inlay are one object with two parts, so you can give the text its own filament. Everything is already oriented to print without supports, but check the orientation in your slicer.\n\n' + 'The part list below uses the STL file names; in the 3MF each one is an object with the matching name.\n\n' + readme;
+    files.push({ name:'README.txt', data:new TextEncoder().encode(readme) });
+    try {
+      await downloads.save({ filename: 'toggle-plate-d' + built.design + '-' + slug + (is3 ? '-3mf' : '') + '.zip', data: new Blob([E.makeZip(files)], { type:'application/zip' }) });
+      $('msg').textContent = 'Saved.';
+    } catch(e) { $('msg').textContent = e && e.code === 'declined' ? '' : 'Download did not go through (' + (e && e.code || 'error') + ').'; }
+  };
+
+  $('dl').onclick = () => doDownload('stl');
+  $('dl3').onclick = () => doDownload('3mf');
+
+  rebuild();
+})();
+</script>
+</body>
+</html>
